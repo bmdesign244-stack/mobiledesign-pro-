@@ -1,0 +1,544 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>MobileDesign Pro</title>
+    <!-- Tailwind CSS pour une structure rapide et propre -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Lucide Icons pour des icônes style Photoshop -->
+    <script src="https://unpkg.com/lucide@latest"></script>
+    <style>
+        body {
+            background-color: #0f0f12;
+            color: #e2e8f0;
+            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+            overflow: hidden;
+            touch-action: none;
+        }
+        .workbench-area {
+            background-image: radial-gradient(#24242b 1px, transparent 1px);
+            background-size: 16px 16px;
+        }
+        /* Scrollbars discrètes */
+        ::-webkit-scrollbar {
+            width: 4px;
+            height: 4px;
+        }
+        ::-webkit-scrollbar-thumb {
+            background: #3f3f46;
+            border-radius: 2px;
+        }
+        .active-tool {
+            background-color: #3b82f6 !important;
+            color: white !important;
+        }
+    </style>
+</head>
+<body class="h-screen flex flex-col justify-between select-none">
+
+    <!-- 1. ENTÊTE / BARRE DE MENU -->
+    <header class="bg-[#18181b] border-b border-[#27272a] px-4 py-2 flex justify-between items-center z-50">
+        <div class="flex items-center gap-2">
+            <div class="bg-blue-600 text-white font-black px-2 py-0.5 rounded text-xs tracking-wider">MD PRO</div>
+            <span class="text-xs font-semibold text-zinc-400" id="current-doc-title">Sans titre</span>
+        </div>
+        <div class="flex gap-2">
+            <button onclick="openNewDocumentModal()" class="p-2 bg-zinc-800 hover:bg-zinc-700 rounded-lg text-zinc-300" title="Nouveau Document">
+                <i data-lucide="file-plus-2" class="w-4 h-4"></i>
+            </button>
+            <button onclick="togglePanel('export-panel')" class="p-2 bg-emerald-700 hover:bg-emerald-600 rounded-lg text-white font-medium flex items-center gap-1 text-xs">
+                <i data-lucide="download" class="w-4 h-4"></i> Exporter
+            </button>
+        </div>
+    </header>
+
+    <!-- ZONE PRINCIPALE (Contient Outils + Canvas + Panneaux) -->
+    <main class="flex-1 flex relative overflow-hidden">
+        
+        <!-- 2. BARRE D'OUTILS LATÉRALE (Optimisée tactile gauche/droite) -->
+        <aside class="bg-[#18181b] border-r border-[#27272a] w-14 flex flex-col items-center py-3 gap-2 z-40 overflow-y-auto">
+            <button onclick="setTool('move', this)" class="tool-btn p-2.5 rounded-xl text-zinc-400 hover:bg-zinc-800 active-tool" title="Déplacement">
+                <i data-lucide="move" class="w-5 h-5"></i>
+            </button>
+            <button onclick="setTool('select', this)" class="tool-btn p-2.5 rounded-xl text-zinc-400 hover:bg-zinc-800" title="Sélection">
+                <i data-lucide="marquee-selection" class="w-5 h-5"></i>
+            </button>
+            <button onclick="setTool('brush', this)" class="tool-btn p-2.5 rounded-xl text-zinc-400 hover:bg-zinc-800" title="Pinceau">
+                <i data-lucide="brush" class="w-5 h-5"></i>
+            </button>
+            <button onclick="setTool('pen', this)" class="tool-btn p-2.5 rounded-xl text-zinc-400 hover:bg-zinc-800" title="Plume / Détourage">
+                <i data-lucide="pen-tool" class="w-5 h-5"></i>
+            </button>
+            <button onclick="setTool('eraser', this)" class="tool-btn p-2.5 rounded-xl text-zinc-400 hover:bg-zinc-800" title="Gomme">
+                <i data-lucide="eraser" class="w-5 h-5"></i>
+            </button>
+            <button onclick="setTool('text', this)" class="tool-btn p-2.5 rounded-xl text-zinc-400 hover:bg-zinc-800" title="Texte">
+                <i data-lucide="type" class="w-5 h-5"></i>
+            </button>
+            <button onclick="setTool('shape', this)" class="tool-btn p-2.5 rounded-xl text-zinc-400 hover:bg-zinc-800" title="Formes">
+                <i data-lucide="square" class="w-5 h-5"></i>
+            </button>
+            <button onclick="setTool('pipette', this)" class="tool-btn p-2.5 rounded-xl text-zinc-400 hover:bg-zinc-800" title="Pipette">
+                <i data-lucide="pipette" class="w-5 h-5"></i>
+            </button>
+            <button onclick="setTool('heal', this)" class="tool-btn p-2.5 rounded-xl text-zinc-400 hover:bg-zinc-800" title="Correcteur">
+                <i data-lucide="sparkles" class="w-5 h-5"></i>
+            </button>
+            
+            <div class="w-8 h-[1px] bg-zinc-800 my-1"></div>
+            
+            <!-- Couleur de premier plan -->
+            <div class="relative w-7 h-7 rounded border border-zinc-500 cursor-pointer overflow-hidden mt-1">
+                <input type="color" id="primary-color" value="#3b82f6" class="absolute scale-150 cursor-pointer top-0 left-0 w-full h-full border-none p-0 bg-transparent">
+            </div>
+        </aside>
+
+        <!-- 3. ESPACE DE TRAVAIL (Aéré et centré) -->
+        <section class="flex-1 workbench-area flex items-center justify-center p-4 overflow-auto relative">
+            <div id="canvas-container" class="shadow-2xl border border-zinc-700 bg-white transition-all duration-300 relative">
+                <!-- Canvas HTML5 de dessin -->
+                <canvas id="main-canvas" class="absolute top-0 left-0 w-full h-full z-10 touch-none"></canvas>
+            </div>
+        </section>
+
+        <!-- 5. PANNEAUX LATÉRAUX DROITE (Calques & Propriétés d'outils) -->
+        <aside id="right-panel" class="bg-[#18181b] border-l border-[#27272a] w-64 hidden md:flex flex-col z-40">
+            <!-- Onglets -->
+            <div class="flex border-b border-[#27272a] text-xs font-medium">
+                <button class="flex-1 py-3 text-center border-b-2 border-blue-500 text-white">Calques</button>
+                <button class="flex-1 py-3 text-center text-zinc-400 hover:text-zinc-200">Propriétés</button>
+            </div>
+            
+            <!-- Liste des calques -->
+            <div class="flex-1 p-3 overflow-y-auto flex flex-col gap-2" id="layers-list">
+                <!-- Injecté dynamiquement par JS -->
+            </div>
+
+            <!-- Boutons de gestion des calques -->
+            <div class="p-2 bg-[#131316] border-t border-[#27272a] flex justify-around text-zinc-400">
+                <button onclick="addNewLayer()" class="hover:text-white p-1" title="Ajouter un calque"><i data-lucide="plus" class="w-4 h-4"></i></button>
+                <button onclick="deleteActiveLayer()" class="hover:text-red-400 p-1" title="Supprimer"><i data-lucide="trash-2" class="w-4 h-4"></i></button>
+                <button onclick="moveLayerUp()" class="hover:text-white p-1" title="Monter"><i data-lucide="chevron-up" class="w-4 h-4"></i></button>
+                <button onclick="moveLayerDown()" class="hover:text-white p-1" title="Descendre"><i data-lucide="chevron-down" class="w-4 h-4"></i></button>
+            </div>
+        </aside>
+    </main>
+
+    <!-- BARRE TECHNIQUE INFERIEURE / RACCOURCIS MOBILE -->
+    <footer class="bg-[#18181b] border-t border-[#27272a] px-4 py-2 flex justify-between items-center z-50 text-xs">
+        <div class="flex gap-2">
+            <button onclick="togglePanel('layers-mobile-panel')" class="md:hidden px-3 py-1.5 bg-zinc-800 rounded text-zinc-300 flex items-center gap-1">
+                <i data-lucide="layers" class="w-3.5 h-3.5"></i> Calques
+            </button>
+            <button onclick="togglePanel('ai-panel')" class="px-3 py-1.5 bg-gradient-to-r from-indigo-600 to-purple-600 rounded text-white flex items-center gap-1 font-semibold shadow-lg animate-pulse">
+                <i data-lucide="wand-2" class="w-3.5 h-3.5"></i> IA Imagen
+            </button>
+        </div>
+        <div id="canvas-status" class="text-zinc-500 font-mono text-[10px]">Aucun document</div>
+    </footer>
+
+    <!-- ================= MODALS & PANELS ISOLÉS ================= -->
+
+    <!-- 1. MODAL NOUVEAU DOCUMENT (Préréglages) -->
+    <div id="new-doc-modal" class="fixed inset-0 bg-black/80 flex items-center justify-center p-4 z-50 hidden">
+        <div class="bg-[#1c1c21] border border-[#27272a] rounded-2xl w-full max-w-md overflow-hidden shadow-2xl">
+            <div class="p-4 border-b border-[#27272a] flex justify-between items-center">
+                <h3 class="font-bold text-sm tracking-wide text-zinc-200">NOUVEAU DOCUMENT</h3>
+                <button onclick="closeNewDocumentModal()" class="text-zinc-400 hover:text-white"><i data-lucide="x" class="w-5 h-5"></i></button>
+            </div>
+            <div class="p-4 max-h-[70vh] overflow-y-auto space-y-4">
+                <!-- Préréglages Rapides -->
+                <div>
+                    <label class="text-xs text-zinc-400 block mb-2">Préréglages d'impression & web</label>
+                    <div class="grid grid-cols-2 gap-2">
+                        <button onclick="setPreset(2480, 3508, 'A4 (Impression)')" class="p-3 bg-zinc-800/50 hover:bg-zinc-800 text-left rounded-xl border border-zinc-700/50">
+                            <div class="font-medium text-xs text-white">Format A4</div>
+                            <div class="text-[10px] text-zinc-500">2480 x 3508 px (300 DPI)</div>
+                        </button>
+                        <button onclick="setPreset(3508, 4960, 'A3 (Impression)')" class="p-3 bg-zinc-800/50 hover:bg-zinc-800 text-left rounded-xl border border-zinc-700/50">
+                            <div class="font-medium text-xs text-white">Format A3</div>
+                            <div class="text-[10px] text-zinc-500">3508 x 4960 px</div>
+                        </button>
+                        <button onclick="setPreset(1050, 600, 'Carte de Visite')" class="p-3 bg-zinc-800/50 hover:bg-zinc-800 text-left rounded-xl border border-zinc-700/50">
+                            <div class="font-medium text-xs text-white">Carte de Visite</div>
+                            <div class="text-[10px] text-zinc-500">1050 x 600 px</div>
+                        </button>
+                        <button onclick="setPreset(1080, 1920, 'Format Story / Mobile')" class="p-3 bg-zinc-800/50 hover:bg-zinc-800 text-left rounded-xl border border-zinc-700/50">
+                            <div class="font-medium text-xs text-white">Story / Mobile</div>
+                            <div class="text-[10px] text-zinc-500">1080 x 1920 px (9:16)</div>
+                        </button>
+                    </div>
+                </div>
+                <!-- Personnalisé -->
+                <div class="space-y-2 pt-2 border-t border-zinc-800">
+                    <label class="text-xs text-zinc-400 block">Dimensions Personnalisées (px)</label>
+                    <div class="flex gap-2">
+                        <input type="number" id="custom-w" value="1080" class="w-full bg-zinc-900 border border-zinc-700 rounded-lg p-2 text-sm text-center text-white">
+                        <span class="text-zinc-600 self-center">×</span>
+                        <input type="number" id="custom-h" value="1080" class="w-full bg-zinc-900 border border-zinc-700 rounded-lg p-2 text-sm text-center text-white">
+                    </div>
+                </div>
+            </div>
+            <div class="p-4 bg-[#141417] border-t border-[#27272a] flex justify-end">
+                <button onclick="createCustomDocument()" class="w-full bg-blue-600 hover:bg-blue-500 text-white font-medium py-2.5 rounded-xl text-xs transition-colors">
+                    Créer l'Espace de Travail
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- 4. PANNEAU DE L'IA IMAGEN (API Gemini) -->
+    <div id="ai-panel" class="fixed inset-x-0 bottom-0 bg-[#16161a] border-t border-[#27272a] rounded-t-2xl z-50 p-4 transform translate-y-full transition-transform duration-300 max-w-lg mx-auto shadow-2xl">
+        <div class="flex justify-between items-center mb-3">
+            <div class="flex items-center gap-1.5">
+                <i data-lucide="wand-2" class="w-4 h-4 text-purple-400"></i>
+                <h4 class="font-bold text-sm text-white">Générateur d'Arrière-plans IA</h4>
+            </div>
+            <button onclick="togglePanel('ai-panel')" class="text-zinc-400 hover:text-white"><i data-lucide="x" class="w-4 h-4"></i></button>
+        </div>
+        <textarea id="ai-prompt" placeholder="Décrivez l'arrière-plan ou l'illustration de vos rêves (ex: 'Fond dégradé sombre néon cyber-punk, 4k, lisse')..." class="w-full h-20 bg-zinc-900 border border-zinc-700 rounded-xl p-2 text-xs text-white focus:outline-none focus:border-purple-500 resize-none"></textarea>
+        <button onclick="generateAIAssist()" class="w-full mt-2 bg-gradient-to-r from-indigo-600 to-purple-600 text-white font-medium py-2 rounded-xl text-xs flex justify-center items-center gap-2">
+            Générer avec Imagen (Simulation API)
+        </button>
+    </div>
+
+    <!-- 6. PANNEAU D'EXPORTATION MULTI-FORMAT -->
+    <div id="export-panel" class="fixed inset-x-0 bottom-0 bg-[#16161a] border-t border-[#27272a] rounded-t-2xl z-50 p-4 transform translate-y-full transition-transform duration-300 max-w-md mx-auto shadow-2xl">
+        <div class="flex justify-between items-center mb-4">
+            <h4 class="font-bold text-sm text-white">Exporter le projet</h4>
+            <button onclick="togglePanel('export-panel')" class="text-zinc-400 hover:text-white"><i data-lucide="x" class="w-4 h-4"></i></button>
+        </div>
+        <div class="grid grid-cols-3 gap-2">
+            <button onclick="triggerExport('png')" class="p-3 bg-zinc-800 rounded-xl hover:bg-zinc-700 text-center">
+                <div class="font-bold text-sm text-emerald-400">PNG</div>
+                <div class="text-[9px] text-zinc-500">Transparence</div>
+            </button>
+            <button onclick="triggerExport('jpg')" class="p-3 bg-zinc-800 rounded-xl hover:bg-zinc-700 text-center">
+                <div class="font-bold text-sm text-blue-400">JPG / JPEG</div>
+                <div class="text-[9px] text-zinc-500">Fichier Compressé</div>
+            </button>
+            <button onclick="triggerExport('pdf')" class="p-3 bg-zinc-800 rounded-xl hover:bg-zinc-700 text-center">
+                <div class="font-bold text-sm text-red-400">PDF</div>
+                <div class="text-[9px] text-zinc-500">Document</div>
+            </button>
+        </div>
+    </div>
+
+    <!-- PANNEAU MOBILE DE GESTION DES CALQUES -->
+    <div id="layers-mobile-panel" class="fixed inset-x-0 bottom-0 bg-[#16161a] border-t border-[#27272a] rounded-t-2xl z-40 p-4 transform translate-y-full transition-transform duration-300 max-h-[50vh] overflow-y-auto shadow-2xl">
+        <div class="flex justify-between items-center mb-3">
+            <h4 class="font-bold text-sm text-white">Gestion des Calques</h4>
+            <button onclick="togglePanel('layers-mobile-panel')" class="text-zinc-400 hover:text-white"><i data-lucide="x" class="w-4 h-4"></i></button>
+        </div>
+        <div class="flex flex-col gap-2" id="layers-list-mobile"></div>
+    </div>
+
+    <!-- ================= LOGIQUE APPLICATION SCRIPT ================= -->
+    <script>
+        // Initialisation globale des icônes Lucide
+        lucide.createIcons();
+
+        // Variables d'état de l'application
+        let activeTool = 'move';
+        let currentDocument = { width: 360, height: 480, title: 'Projet Mobile' };
+        let layers = [
+            { id: 1, name: 'Arrière-plan', visible: true, color: '#ffffff' },
+            { id: 2, name: 'Calque de Dessin', visible: true, color: 'transparent' }
+        ];
+        let activeLayerId = 2;
+
+        // Éléments DOM principaux
+        const canvas = document.getElementById('main-canvas');
+        const ctx = canvas.getContext('2d');
+        const container = document.getElementById('canvas-container');
+
+        // Gestion du dessin
+        let isDrawing = false;
+        let lastX = 0;
+        let lastY = 0;
+
+        // Lancement initial automatique
+        window.addEventListener('load', () => {
+            initWorkspace(360, 480, 'Projet Initial (Mobile)');
+            setupCanvasEvents();
+        });
+
+        // 3. MOTEUR GRAPHIQUE INTEGRÉ (Initialisation du Canvas)
+        function initWorkspace(width, height, title) {
+            currentDocument.width = width;
+            currentDocument.height = height;
+            currentDocument.title = title;
+
+            document.getElementById('current-doc-title').innerText = title;
+            document.getElementById('canvas-status').innerText = `${width} × ${height} px`;
+
+            // Adapter visuellement à l'écran du smartphone sans dépasser
+            const maxW = window.innerWidth * 0.85;
+            const maxH = window.innerHeight * 0.6;
+            
+            let ratio = Math.min(maxW / width, maxH / height);
+            
+            container.style.width = (width * ratio) + 'px';
+            container.style.height = (height * ratio) + 'px';
+
+            // Dimensions de résolution réelles du Canvas
+            canvas.width = width;
+            canvas.height = height;
+
+            renderLayers();
+        }
+
+        // Configuration des événements tactiles & souris pour le Canvas
+        function setupCanvasEvents() {
+            // Souris
+            canvas.addEventListener('mousedown', startAction);
+            canvas.addEventListener('mousemove', drawAction);
+            canvas.addEventListener('mouseup', stopAction);
+
+            // Écrans Tactiles iPhone
+            canvas.addEventListener('touchstart', (e) => {
+                const touch = e.touches[0];
+                const mouseEvent = new MouseEvent('mousedown', {
+                    clientX: touch.clientX,
+                    clientY: touch.clientY
+                });
+                canvas.dispatchEvent(mouseEvent);
+            }, { passive: false });
+
+            canvas.addEventListener('touchmove', (e) => {
+                const touch = e.touches[0];
+                const mouseEvent = new MouseEvent('mousemove', {
+                    clientX: touch.clientX,
+                    clientY: touch.clientY
+                });
+                canvas.dispatchEvent(mouseEvent);
+            }, { passive: false });
+
+            canvas.addEventListener('touchend', () => {
+                const mouseEvent = new MouseEvent('mouseup', {});
+                canvas.dispatchEvent(mouseEvent);
+            });
+        }
+
+        function getCanvasCoordinates(e) {
+            const rect = canvas.getBoundingClientRect();
+            // Calculer l'échelle exacte entre la taille affichée et les pixels réels
+            const scaleX = canvas.width / rect.width;
+            const scaleY = canvas.height / rect.height;
+
+            return {
+                x: (e.clientX - rect.left) * scaleX,
+                y: (e.clientY - rect.top) * scaleY
+            };
+        }
+
+        function startAction(e) {
+            if (activeTool === 'move' || activeTool === 'select') return;
+            isDrawing = true;
+            const coords = getCanvasCoordinates(e);
+            lastX = coords.x;
+            lastY = coords.y;
+        }
+
+        function drawAction(e) {
+            if (!isDrawing) return;
+            const coords = getCanvasCoordinates(e);
+            const color = document.getElementById('primary-color').value;
+
+            ctx.beginPath();
+            ctx.strokeStyle = color;
+            
+            if (activeTool === 'brush') {
+                ctx.lineWidth = 8;
+                ctx.lineCap = 'round';
+                ctx.globalCompositeOperation = 'source-over';
+                ctx.moveTo(lastX, lastY);
+                ctx.lineTo(coords.x, coords.y);
+                ctx.stroke();
+            } else if (activeTool === 'eraser') {
+                ctx.lineWidth = 20;
+                ctx.lineCap = 'round';
+                ctx.globalCompositeOperation = 'destination-out'; // Efface les pixels
+                ctx.moveTo(lastX, lastY);
+                ctx.lineTo(coords.x, coords.y);
+                ctx.stroke();
+            } else if (activeTool === 'shape') {
+                // Rectangle rapide de démonstration en temps réel
+                ctx.globalCompositeOperation = 'source-over';
+                ctx.fillStyle = color;
+                ctx.fillRect(coords.x - 20, coords.y - 20, 40, 40);
+                isDrawing = false; // Dessine un coup direct
+            } else if (activeTool === 'text') {
+                ctx.globalCompositeOperation = 'source-over';
+                ctx.fillStyle = color;
+                ctx.font = 'bold 30px sans-serif';
+                ctx.fillText("Texte Pro", coords.x, coords.y);
+                isDrawing = false;
+            }
+
+            lastX = coords.x;
+            lastY = coords.y;
+        }
+
+        function stopAction() {
+            isDrawing = false;
+        }
+
+        // Outils actifs
+        function setTool(tool, buttonElement) {
+            activeTool = tool;
+            document.querySelectorAll('.tool-btn').forEach(btn => btn.classList.remove('active-tool'));
+            if(buttonElement) {
+                buttonElement.classList.add('active-tool');
+            } else {
+                // fallback recherche d'élément
+                const buttons = document.querySelectorAll('.tool-btn');
+                buttons.forEach(b => {
+                    if(b.getAttribute('title').toLowerCase().includes(tool)) b.classList.add('active-tool');
+                });
+            }
+        }
+
+        // 5. GESTION DES CALQUES EN TEMPS RÉEL
+        function renderLayers() {
+            const listDesktop = document.getElementById('layers-list');
+            const listMobile = document.getElementById('layers-list-mobile');
+            
+            let html = '';
+            layers.forEach(layer => {
+                const isActive = layer.id === activeLayerId ? 'border-2 border-blue-500 bg-zinc-800' : 'bg-zinc-900/50';
+                html += `
+                    <div onclick="selectLayer(${layer.id})" class="p-2.5 rounded-xl ${isActive} flex justify-between items-center cursor-pointer border border-zinc-800">
+                        <div class="flex items-center gap-2">
+                            <div class="w-4 h-4 rounded bg-zinc-700 border border-zinc-600 flex items-center justify-center">
+                                ${layer.id === activeLayerId ? '<div class="w-1.5 h-1.5 bg-blue-500 rounded-full"></div>' : ''}
+                            </div>
+                            <span class="text-xs ${layer.id === activeLayerId ? 'text-white font-medium' : 'text-zinc-400'}">${layer.name}</span>
+                        </div>
+                        <button onclick="event.stopPropagation(); toggleLayerVisibility(${layer.id})" class="text-zinc-500 hover:text-white">
+                            <i data-lucide="${layer.visible ? 'eye' : 'eye-off'}" class="w-4 h-4"></i>
+                        </button>
+                    </div>
+                `;
+            });
+
+            listDesktop.innerHTML = html;
+            listMobile.innerHTML = html;
+            lucide.createIcons();
+        }
+
+        function selectLayer(id) {
+            activeLayerId = id;
+            renderLayers();
+        }
+
+        function addNewLayer() {
+            const newId = layers.length > 0 ? Math.max(...layers.map(l => l.id)) + 1 : 1;
+            layers.unshift({
+                id: newId,
+                name: `Nouveau Calque ${newId}`,
+                visible: true,
+                color: 'transparent'
+            });
+            activeLayerId = newId;
+            renderLayers();
+        }
+
+        function deleteActiveLayer() {
+            if(layers.length <= 1) return alert('Impossible de supprimer le dernier calque.');
+            layers = layers.filter(l => l.id !== activeLayerId);
+            activeLayerId = layers[0].id;
+            renderLayers();
+        }
+
+        function toggleLayerVisibility(id) {
+            const layer = layers.find(l => l.id === id);
+            if(layer) {
+                layer.visible = !layer.visible;
+                if(!layer.visible) {
+                    // Masquer l'affichage
+                    canvas.style.opacity = "0.3";
+                } else {
+                    canvas.style.opacity = "1";
+                }
+                renderLayers();
+            }
+        }
+
+        // 1. MODAL GESTION NOUVEAU DOCUMENT
+        function openNewDocumentModal() {
+            document.getElementById('new-doc-modal').classList.remove('hidden');
+        }
+
+        function closeNewDocumentModal() {
+            document.getElementById('new-doc-modal').classList.add('hidden');
+        }
+
+        function setPreset(w, h, title) {
+            initWorkspace(w, h, title);
+            closeNewDocumentModal();
+        }
+
+        function createCustomDocument() {
+            const w = parseInt(document.getElementById('custom-w').value) || 1080;
+            const h = parseInt(document.getElementById('custom-h').value) || 1080;
+            setPreset(w, h, 'Format Personnalisé');
+        }
+
+        // 4. MOTEUR INTERACTION COMPAGNON IA (IMAGEN SIMULATION)
+        function generateAIAssist() {
+            const prompt = document.getElementById('ai-prompt').value;
+            if(!prompt.trim()) return alert("Veuillez saisir une description textuelle pour Imagen.");
+
+            // Simulation d'appel API Gemini/Imagen
+            alert("Appel au moteur Imagen d'Intelligence Artificielle en cours pour : \n\n\"" + prompt + "\"");
+            
+            // Création d'un arrière-plan abstrait dynamique coloré basé sur le prompt pour l'effet visuel immédiat
+            ctx.globalCompositeOperation = 'source-over';
+            let gradient = ctx.createLinearGradient(0, 0, canvas.width, canvas.height);
+            gradient.addColorStop(0, '#1e1b4b');
+            gradient.addColorStop(0.5, '#4c1d95');
+            gradient.addColorStop(1, '#065f46');
+            ctx.fillStyle = gradient;
+            ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+            // Ajout d'une surcouche texte design graphique pro
+            ctx.fillStyle = "rgba(255, 255, 255, 0.15)";
+            ctx.font = "italic bold 40px sans-serif";
+            ctx.fillText("IMAGEN ART BACKGROUND", 40, canvas.height / 2);
+
+            togglePanel('ai-panel');
+        }
+
+        // 6. MODULE IMPORTER / EXPORTER TOUT FORMAT
+        function triggerExport(format) {
+            let dataUrl = canvas.toDataURL('image/png');
+            
+            if(format === 'jpg' || format === 'jpeg') {
+                dataUrl = canvas.toDataURL('image/jpeg', 0.9);
+            }
+
+            // Génération du lien de téléchargement compatible iPhone/Safari Mobile
+            const link = document.createElement('a');
+            link.download = `${currentDocument.title.replace(/\s+/g, '_')}_export.${format}`;
+            link.href = dataUrl;
+            document.body.appendChild(link);
+            link.click();
+            document.body.removeChild(link);
+
+            togglePanel('export-panel');
+        }
+
+        // Gestion de l'affichage des panneaux coulissants
+        function togglePanel(id) {
+            const panel = document.getElementById(id);
+            if(panel.classList.contains('translate-y-full')) {
+                panel.classList.remove('translate-y-full');
+            } else {
+                panel.classList.add('translate-y-full');
+            }
+        }
+    </script>
+</body>
+</html>
